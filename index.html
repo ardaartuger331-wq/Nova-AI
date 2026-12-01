@@ -1,0 +1,123 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nova AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1020;color:#f4f5ff;font-family:Arial,sans-serif;display:flex;height:100vh}
+aside{width:250px;background:#11182b;padding:22px;border-right:1px solid #26304a}
+.logo{font-size:27px;font-weight:bold;color:#9b8cff;margin-bottom:30px}
+button,select,input{font:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:12px;background:#7562e9;color:white}
+.new{width:100%;margin-bottom:20px}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{padding:20px;border-bottom:1px solid #26304a;font-weight:bold}
+#chat{flex:1;overflow:auto;padding:25px;max-width:900px;width:100%;margin:auto}
+.welcome{text-align:center;margin-top:15vh}
+.welcome h1{font-size:38px}
+.welcome p{color:#aab2ca}
+.message{padding:15px 18px;margin:14px 0;border-radius:14px;line-height:1.6;white-space:pre-wrap}
+.user{background:#252d48;margin-left:12%}
+.ai{background:#151e34;margin-right:12%}
+.bottom{padding:18px;max-width:900px;width:100%;margin:auto}
+.settings{display:flex;gap:9px;margin-bottom:10px;flex-wrap:wrap}
+select,input{background:#151e34;color:white;border:1px solid #35415e;border-radius:9px;padding:11px;min-width:0}
+.settings select{flex:1}
+.entry{display:flex;gap:10px}
+.entry input{flex:1}
+small{display:block;text-align:center;color:#8993ad;margin-top:10px}
+#key{width:100%;margin-bottom:10px}
+@media(max-width:650px){aside{width:75px;padding:12px}.logo{font-size:18px}.hide{display:none}#chat{padding:12px}.welcome h1{font-size:28px}}
+</style>
+</head>
+<body>
+<aside>
+<div class="logo">✦ Nova AI</div>
+<button class="new" onclick="clearChat()">＋ <span class="hide">Yeni sohbet</span></button>
+<p class="hide">Kişisel yapay zekâ asistanın.</p>
+</aside>
+<main>
+<header>Nova AI <span style="float:right;color:#8e82ff">PUBLIC BETA</span></header>
+<div id="chat">
+<div class="welcome" id="welcome">
+<h1>Merhaba! 👋</h1>
+<p>Nova AI ile neler yapmak istersin?</p>
+</div>
+</div>
+<div class="bottom">
+<div class="settings">
+<select id="provider" onchange="changeProvider()">
+<option value="groq">Groq</option>
+<option value="openai">OpenAI</option>
+<option value="openrouter">OpenRouter</option>
+<option value="gemini">Google Gemini</option>
+</select>
+<select id="model"></select>
+</div>
+<input id="key" type="password" placeholder="Kendi API anahtarını gir">
+<div class="entry">
+<input id="prompt" placeholder="Nova AI'ye bir şey sor..." onkeydown="if(event.key==='Enter')send()">
+<button onclick="send()" id="sendBtn">Gönder</button>
+</div>
+<small>API anahtarın bu sayfada saklanmaz. Kendi anahtarını kullan.</small>
+</div>
+</main>
+<script>
+const models={
+groq:["openai/gpt-oss-20b","llama-3.3-70b-versatile"],
+openai:["gpt-4.1-mini","gpt-4.1","gpt-4o-mini"],
+openrouter:["openai/gpt-4.1-mini","meta-llama/llama-3.3-70b-instruct:free"],
+gemini:["gemini-2.5-flash","gemini-2.5-pro"]
+};
+let messages=[];
+function changeProvider(){
+const p=document.getElementById("provider").value;
+document.getElementById("model").innerHTML=models[p].map(m=>`<option>${m}</option>`).join("");
+}
+changeProvider();
+function addMessage(text,type){
+document.getElementById("welcome")?.remove();
+const div=document.createElement("div");
+div.className="message "+type;
+div.textContent=text;
+document.getElementById("chat").appendChild(div);
+document.getElementById("chat").scrollTop=999999;
+return div;
+}
+async function send(){
+const prompt=document.getElementById("prompt");
+const key=document.getElementById("key").value.trim();
+const provider=document.getElementById("provider").value;
+const model=document.getElementById("model").value;
+const text=prompt.value.trim();
+if(!text)return;
+if(!key){alert("Önce API anahtarını gir.");return;}
+prompt.value="";
+addMessage(text,"user");
+messages.push({role:"user",content:text});
+const answer=addMessage("Nova AI düşünüyor...","ai");
+document.getElementById("sendBtn").disabled=true;
+try{
+if(provider==="gemini") throw new Error("Gemini bağlantısını bir sonraki adımda sunucuya ekleyeceğiz.");
+const response=await fetch("/api/chat",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({provider,apiKey:key,model,messages})
+});
+const data=await response.json();
+if(!response.ok)throw new Error(data.error||"Bir hata oluştu.");
+answer.textContent=data.reply;
+messages.push({role:"assistant",content:data.reply});
+}catch(e){answer.textContent="Hata: "+e.message;}
+finally{document.getElementById("sendBtn").disabled=false;}
+}
+function clearChat(){
+messages=[];
+document.getElementById("chat").innerHTML='<div class="welcome" id="welcome"><h1>Merhaba! 👋</h1><p>Nova AI ile neler yapmak istersin?</p></div>';
+}
+</script>
+</body>
+</html>
