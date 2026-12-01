@@ -1,14 +1,8 @@
 const express = require("express");
-const cors = require("cors");
-
 const app = express();
 
-app.use(cors());
 app.use(express.json({ limit: "1mb" }));
-
-app.get("/", (req, res) => {
-  res.send("Nova AI Server is running!");
-});
+app.use(express.static(__dirname));
 
 const providers = {
   openai: "https://api.openai.com/v1/chat/completions",
@@ -24,8 +18,8 @@ app.post("/api/chat", async (req, res) => {
       return res.status(400).json({ error: "Eksik bilgi." });
     }
 
-    if (!["openai", "groq", "openrouter"].includes(provider)) {
-      return res.status(400).json({ error: "Geçersiz sağlayıcı." });
+    if (!providers[provider]) {
+      return res.status(400).json({ error: "Geçersiz API." });
     }
 
     const response = await fetch(providers[provider], {
@@ -37,13 +31,13 @@ app.post("/api/chat", async (req, res) => {
       body: JSON.stringify({ model, messages })
     });
 
+    const data = await response.json();
+
     if (!response.ok) {
-      return res.status(400).json({
-        error: "API isteği başarısız. Anahtarını ve modelini kontrol et."
+      return res.status(response.status).json({
+        error: data.error?.message || "API hatası."
       });
     }
-
-    const data = await response.json();
 
     res.json({
       reply: data.choices?.[0]?.message?.content || "Yanıt alınamadı."
@@ -55,7 +49,4 @@ app.post("/api/chat", async (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-
-app.listen(PORT, () => {
-  console.log(`Nova AI running on port ${PORT}`);
-});
+app.listen(PORT, () => console.log("Nova AI hazır!"));
